@@ -1,0 +1,35 @@
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Environment variables
+.env
+
+# IDE
+.vscode/
+.idea/
+
+# Build artifacts
+build/
+dist/
+*.egg-info/
+
+# Virtual environment
+venv/
+.venv/
+
+# Test outputs
+solution.cpp
+solution.py
+solve
+
+# Temporary files
+problem.txt
+oai_gpt-oss_model_card.pdf
+response_format.txt
+
+# Logs
+*.log
