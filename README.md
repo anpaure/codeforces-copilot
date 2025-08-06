@@ -14,7 +14,8 @@ An AI-powered competitive programming assistant that automatically solves Codefo
 - ⏰ **Robust Error Handling**: 10-second timeouts with detailed failure analysis
 - 🎨 **Beautiful CLI**: Rich terminal interface with syntax highlighting and real-time feedback
 - 💾 **Auto-Save Solutions**: Saves working solutions to files automatically
-- 🔧 **Multi-Language Support**: C++, Python, and JavaScript execution
+- 🔧 **Multi-Language Support**: C++ and Python execution
+- 🛡️ **Extended Testing**: Brute force validation and additional test case generation
 - 🚀 **Fast Inference**: Cerebras-first with OpenRouter fallback for reliability
 
 ## 📋 Requirements
@@ -25,7 +26,6 @@ An AI-powered competitive programming assistant that automatically solves Codefo
 - System dependencies for code execution:
   - `g++` (for C++ solutions)
   - `python3` (for Python solutions)
-  - `node` (for JavaScript solutions)
 
 ## 🚀 Quick Start
 
@@ -225,6 +225,20 @@ You can also increase iterations for harder problems:
 uv run cf-copilot solve --auto-parse --problem-file hard_problem.txt --max-iterations 5
 ```
 
+### Extended Testing
+
+After finding a successful solution, the system will offer extended testing:
+
+```bash
+🧪 Do you want to run extended testing with additional test cases? [y/n]: y
+```
+
+Extended testing provides additional validation by:
+- **Generating diverse test cases**: Edge cases, large inputs, corner cases
+- **Creating brute force validation**: Simple, guaranteed-correct solution for comparison
+- **Cross-validation**: Comparing your solution against the brute force on all test cases
+- **Comprehensive coverage**: Ensuring your solution works beyond the provided examples
+
 ## 🔧 Advanced Configuration
 
 ### Provider Configuration
@@ -247,7 +261,6 @@ The system automatically switches to fallback after 2 Cerebras failures.
 Solutions are saved with appropriate extensions:
 - C++: `.cpp`
 - Python: `.py`
-- JavaScript: `.js`
 
 ## 🎨 Output Features
 
@@ -276,7 +289,7 @@ Solutions are saved with appropriate extensions:
    **Solution**: Add your API key to `.env` file
 
 2. **Compilation Errors**:
-   - Ensure `g++`, `python3`, or `node` are installed
+   - Ensure `g++` and `python3` are installed
    - Check that your system PATH includes these tools
 
 3. **Timeout Issues**:
@@ -307,6 +320,15 @@ This project uses:
 - **Rich** for terminal UI
 - **Click** for CLI interface
 - **httpx** for async HTTP requests
+
+### Architecture
+
+- **OpenRouterClient**: Heavy model (Cerebras GPT-OSS-120B) for solution generation
+- **LightweightParsingClient**: Light model (GPT-4.1-nano) for parsing tasks
+- **ExtendedTester**: Generates additional test cases and brute force validation
+- **SolutionGenerator**: Manages solution generation with code editing tools
+- **CodeExecutor**: Compiles and runs solutions with comprehensive error handling
+- **ProblemParser**: Extracts test cases from problem statements with retry logic
 
 ### Development Setup
 
