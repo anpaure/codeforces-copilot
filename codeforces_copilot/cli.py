@@ -118,6 +118,12 @@ def cli():
     is_flag=True,
     help="Disable streaming of AI response"
 )
+@click.option(
+    "--experimental", 
+    "-E",
+    is_flag=True,
+    help="Enable experimental mode with code verification tools"
+)
 def solve(
     problem_file: Optional[Path],
     problem: Optional[str],
@@ -129,7 +135,8 @@ def solve(
     save: Optional[str],
     no_save: bool,
     stream: bool,
-    no_stream: bool
+    no_stream: bool,
+    experimental: bool
 ):
     """Solve a competitive programming problem."""
     
@@ -146,7 +153,7 @@ def solve(
     enable_streaming = stream and not no_stream
     
     # Create copilot and parser
-    copilot = CodeforcesCopilot(stream_responses=enable_streaming)
+    copilot = CodeforcesCopilot(stream_responses=enable_streaming, experimental_mode=experimental)
     
     try:
         if interactive:

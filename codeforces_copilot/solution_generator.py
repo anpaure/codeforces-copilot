@@ -15,16 +15,19 @@ console = Console()
 class SolutionGenerator:
     """Generates and manages coding solutions using GPT-OSS-120B."""
     
-    def __init__(self, stream_responses: bool = True):
+    def __init__(self, stream_responses: bool = True, experimental_mode: bool = False):
         self.client = OpenRouterClient()  # Heavy model for solution generation
         self.attempts: List[Dict[str, Any]] = []
         self.test_results: List[str] = []
         self.stream_responses = stream_responses
+        self.experimental_mode = experimental_mode
         self.current_code: Optional[str] = None  # Track current solution code
         self.current_language: Optional[str] = None  # Track current language
     
     async def generate_solution(self, problem_statement: str, max_attempts: int = 5) -> Dict[str, Any]:
         """Generate a solution for the given problem statement."""
+        if self.experimental_mode:
+            console.print("🧪 [cyan]Experimental Mode Enabled - AI will test hypotheses with code experiments[/cyan]")
         console.print("🤖 [blue]Analyzing problem statement...[/blue]")
         
         for attempt in range(1, max_attempts + 1):
@@ -46,9 +49,10 @@ class SolutionGenerator:
                     response = await self.client.generate_solution(
                         problem_statement, 
                         self.attempts, 
-                        self.test_results
+                        self.test_results,
+                        experimental_mode=self.experimental_mode
                     )
-                    result = self.parse_harmony_response(response)
+                    result = await self.parse_harmony_response(response)
                 
                 # If both fail, log the failure
                 if not result.get("code"):
@@ -119,6 +123,13 @@ class SolutionGenerator:
                             border_style="yellow"
                         ))
                     
+                    # Display experimental results (already handled in the tool handlers)
+                    if result.get("experiment"):
+                        pass  # Already displayed in _handle_experiment_code
+                    
+                    if result.get("observation"):
+                        pass  # Already displayed in _handle_make_observation
+                    
                     if result.get("code"):
                         syntax = Syntax(
                             result["code"], 
@@ -144,7 +155,7 @@ class SolutionGenerator:
         
         raise RuntimeError("Failed to generate solution after maximum attempts")
     
-    def parse_harmony_response(self, response: Dict[str, Any]) -> Dict[str, Any]:
+    async def parse_harmony_response(self, response: Dict[str, Any]) -> Dict[str, Any]:
         """Parse harmony format response from GPT-OSS-120B."""
         result = {
             "code": None,
@@ -214,6 +225,11 @@ Suggested fix: {tool_args.get('suggested_fix')}"""
                     result["brute_force_language"] = tool_args.get("language")
                     result["correctness_explanation"] = tool_args.get("correctness_explanation")
                     result["complexity_warning"] = tool_args.get("complexity_warning")
+                elif tool_name == "functions.experiment_code":
+                    # Store experiment for async execution later
+                    result["experiment_pending"] = tool_args
+                elif tool_name == "functions.make_observation":
+                    result["observation"] = self._handle_make_observation(tool_args)
             except json.JSONDecodeError:
                 console.print(f"⚠️ [yellow]Could not parse tool call JSON: {tool_content}[/yellow]")
         
@@ -260,6 +276,11 @@ Suggested fix: {tool_args.get('suggested_fix')}"""
                                 result["brute_force_language"] = tool_args.get("language")
                                 result["correctness_explanation"] = tool_args.get("correctness_explanation")
                                 result["complexity_warning"] = tool_args.get("complexity_warning")
+                            elif tool_name == "functions.experiment_code":
+                                # Store experiment for async execution later
+                                result["experiment_pending"] = tool_args
+                            elif tool_name == "functions.make_observation":
+                                result["observation"] = self._handle_make_observation(tool_args)
                             break
                         except json.JSONDecodeError:
                             console.print(f"⚠️ [yellow]Could not parse OpenAI tool call arguments[/yellow]")
@@ -286,6 +307,11 @@ Suggested fix: {tool_args.get('suggested_fix')}"""
                         result["language"] = "python"
                     else:
                         result["language"] = "cpp"  # default
+        
+        # Execute pending experiments if any
+        if result.get("experiment_pending"):
+            result["experiment"] = await self._handle_experiment_code(result["experiment_pending"])
+            del result["experiment_pending"]
         
         # Fallback: try to extract code from markdown code blocks
         if not result["code"]:
@@ -658,3 +684,100 @@ Suggested fix: {tool_args.get('suggested_fix')}"""
         """Reset all attempts and test results."""
         self.attempts = []
         self.test_results = []
+    
+    async def _handle_experiment_code(self, tool_args: Dict[str, Any]) -> Dict[str, Any]:
+        """Handle experiment_code tool call by executing the experimental code."""
+        from .code_executor import CodeExecutor
+        
+        language = tool_args.get("language", "python")
+        code = tool_args.get("code", "")
+        test_input = tool_args.get("test_input", "")
+        hypothesis = tool_args.get("hypothesis", "")
+        
+        if not code:
+            return {"error": "No code provided for experiment"}
+        
+        console.print(Panel(
+            f"🧪 [cyan]Hypothesis:[/cyan] {hypothesis}\n"
+            f"🔬 [yellow]Experimenting with {language} code...[/yellow]",
+            title="⚡ Code Experiment",
+            border_style="cyan"
+        ))
+        
+        try:
+            # Execute the experimental code
+            executor = CodeExecutor()
+            result = await executor.execute_solution(code, language, [test_input] if test_input else [""])
+            
+            if result.get("success"):
+                outputs = result.get("outputs", [])
+                if outputs:
+                    output = outputs[0].get("output", "").strip()
+                    stderr = outputs[0].get("stderr", "").strip()
+                    return_code = outputs[0].get("return_code", 0)
+                    
+                    experiment_result = {
+                        "hypothesis": hypothesis,
+                        "code": code,
+                        "input": test_input,
+                        "output": output,
+                        "stderr": stderr,
+                        "success": return_code == 0,
+                        "return_code": return_code
+                    }
+                    
+                    # Display result
+                    if return_code == 0:
+                        console.print(Panel(
+                            f"✅ [green]Experiment succeeded![/green]\n"
+                            f"📥 Input: {test_input}\n"
+                            f"📤 Output: {output}",
+                            title="🧪 Experiment Result",
+                            border_style="green"
+                        ))
+                    else:
+                        console.print(Panel(
+                            f"❌ [red]Experiment failed![/red]\n"
+                            f"📥 Input: {test_input}\n"
+                            f"💥 Error: {stderr}",
+                            title="🧪 Experiment Result",
+                            border_style="red"
+                        ))
+                    
+                    return experiment_result
+            
+            return {"error": "Experiment execution failed", "details": result}
+            
+        except Exception as e:
+            console.print(f"❌ [red]Experiment error: {e}[/red]")
+            return {"error": str(e)}
+    
+    def _handle_make_observation(self, tool_args: Dict[str, Any]) -> Dict[str, Any]:
+        """Handle make_observation tool call by recording the observation."""
+        observation = tool_args.get("observation", "")
+        conclusion = tool_args.get("conclusion", "unclear")
+        next_steps = tool_args.get("next_steps", "")
+        
+        observation_data = {
+            "observation": observation,
+            "conclusion": conclusion,
+            "next_steps": next_steps
+        }
+        
+        # Display the observation
+        conclusion_colors = {
+            "confirms": "green",
+            "refutes": "red", 
+            "unclear": "yellow"
+        }
+        color = conclusion_colors.get(conclusion, "blue")
+        
+        console.print(Panel(
+            f"📝 [bold]Observation:[/bold] {observation}\n"
+            f"🎯 [bold]Conclusion:[/bold] [{color}]{conclusion.title()}[/{color}]\n"
+            f"➡️ [bold]Next Steps:[/bold] {next_steps}",
+            title="🔍 Analysis",
+            border_style=color
+        ))
+        
+        return observation_data

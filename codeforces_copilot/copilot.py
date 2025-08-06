@@ -17,10 +17,11 @@ console = Console()
 class CodeforcesCopilot:
     """Main copilot that generates, tests, and iterates on solutions."""
     
-    def __init__(self, stream_responses: bool = True):
-        self.solution_generator = SolutionGenerator(stream_responses=stream_responses)
+    def __init__(self, stream_responses: bool = True, experimental_mode: bool = False):
+        self.solution_generator = SolutionGenerator(stream_responses=stream_responses, experimental_mode=experimental_mode)
         self.code_executor = CodeExecutor()
         self.extended_tester = ExtendedTester()
+        self.experimental_mode = experimental_mode
     
     async def solve_problem(
         self, 

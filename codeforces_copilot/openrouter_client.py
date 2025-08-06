@@ -32,7 +32,8 @@ class OpenRouterClient:
         self, 
         problem_statement: str, 
         previous_attempts: List[Dict[str, Any]] = None, 
-        test_results: List[str] = None
+        test_results: List[str] = None,
+        experimental_mode: bool = False
     ) -> str:
         """Format messages using the harmony format for GPT-OSS."""
         previous_attempts = previous_attempts or []
@@ -47,10 +48,28 @@ Reasoning: high
 Calls to these tools must go to the commentary channel: 'functions'.<|end|>"""
 
         # Tool definitions in developer message
-        tool_definitions = """<|start|>developer<|message|># Instructions
+        if experimental_mode:
+            instructions = """<|start|>developer<|message|># Instructions
+You are an expert competitive programmer with a scientific mindset. You solve problems through careful experimentation and observation.
+
+IMPORTANT PROCESS:
+1. **Analyze** the problem and form initial hypotheses about the approach
+2. **Experiment** with small code snippets to test your understanding
+3. **Observe** patterns, edge cases, and behavior through experimentation  
+4. **Verify** constraints and special cases with targeted tests
+5. **Iterate** on your understanding based on experimental results
+6. **Only then** implement your complete solution
+
+Use experiment_code to test hypotheses and make_observation to record findings. Be curious, test assumptions, and build confidence through experimentation before committing to a final solution!
+
+# Tools"""
+        else:
+            instructions = """<|start|>developer<|message|># Instructions
 You are an expert competitive programmer. You solve problems step by step with careful analysis, after you come up with a solution, implement it using a tool.
 
-# Tools
+# Tools"""
+        
+        tool_definitions = instructions
 ## functions
 namespace functions {
 // Write code solution for the competitive programming problem
@@ -141,6 +160,28 @@ type generate_brute_force = (_: {
   // Warning about time/space complexity
   complexity_warning: string
 }) => any;
+
+// Execute experimental code to test hypotheses and verify understanding
+type experiment_code = (_: {
+  // Programming language to use (cpp or python)
+  language: "cpp" | "python",
+  // Small experimental code snippet to test
+  code: string,
+  // Test input to run the code with
+  test_input: string,
+  // What you're trying to verify or understand
+  hypothesis: string
+}) => any;
+
+// Make an observation about the problem or experimental results
+type make_observation = (_: {
+  // What you observed from experiments or analysis
+  observation: string,
+  // Whether this confirms or refutes your hypothesis
+  conclusion: "confirms" | "refutes" | "unclear",
+  // Next steps based on this observation
+  next_steps: string
+}) => any;
 } // namespace functions<|end|>"""
 
         # User message with problem statement
@@ -173,16 +214,17 @@ Result: {result}"""
         self, 
         problem_statement: str, 
         previous_attempts: List[Dict[str, Any]] = None, 
-        test_results: List[str] = None
+        test_results: List[str] = None,
+        experimental_mode: bool = False
     ) -> Dict[str, Any]:
         """Generate a solution for the given problem statement."""
         return await self._make_request_with_fallback(
-            lambda model: self._harmony_request(model, problem_statement, previous_attempts, test_results)
+            lambda model: self._harmony_request(model, problem_statement, previous_attempts, test_results, experimental_mode)
         )
     
-    async def _harmony_request(self, model, problem_statement, previous_attempts, test_results):
+    async def _harmony_request(self, model, problem_statement, previous_attempts, test_results, experimental_mode=False):
         """Make a harmony format request."""
-        prompt = self.format_harmony_messages(problem_statement, previous_attempts, test_results)
+        prompt = self.format_harmony_messages(problem_statement, previous_attempts, test_results, experimental_mode)
         
         # Prepare request data
         request_data = {
